@@ -8,6 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     :root {
@@ -177,6 +184,25 @@
         radial-gradient(ellipse 50% 40% at 100% 20%, rgba(0,114,245,0.03) 0%, transparent 50%);
       pointer-events: none;
     }
+    #three-container {
+      position: absolute;
+      top: 50%;
+      right: -5%;
+      transform: translateY(-50%);
+      width: 520px;
+      height: 520px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.7;
+    }
+    @media (max-width: 768px) {
+      #three-container {
+        width: 300px;
+        height: 300px;
+        right: -10%;
+        opacity: 0.4;
+      }
+    }
     .hero-grid {
       position: relative; z-index: 2;
       display: grid; grid-template-columns: 1.1fr 0.9fr;
@@ -187,16 +213,10 @@
       display: inline-flex; align-items: center; gap: 6px;
       background: var(--emerald-50);
       color: var(--emerald-700);
-      padding: 4px 12px 4px 8px;
+      padding: 4px 12px;
       border-radius: 100px;
       font-size: 12px; font-weight: 500;
       margin-bottom: 24px;
-    }
-    .hero-badge span {
-      width: 18px; height: 18px;
-      background: var(--emerald-500); border-radius: 50%;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 9px; color: #fff;
     }
     .hero h1 {
       font-size: clamp(2.5rem, 6.5vw, 4rem);
@@ -529,11 +549,12 @@
   <!-- Hero -->
   <section class="hero" aria-label="Welcome to Seattle">
     <div class="hero-bg" aria-hidden="true"></div>
+    <div id="three-container"></div>
     <div class="container-wide">
       <div class="hero-grid">
         <div class="animate">
           <div class="hero-badge">
-            <span>✦</span> Host City — FIFA World Cup 2026
+            Host City · FIFA World Cup 2026
           </div>
           <h1>Welcome to<br /><span class="emerald">Seattle</span>.</h1>
           <p>The official website of the City of Seattle — your connection to city services, local government, community events, and the heart of the Pacific Northwest.</p>
@@ -797,7 +818,105 @@
     </div>
   </footer>
 
-  <script>
+  <script type="module">
+    // Three.js scene — subtle geometric shape
+    import * as THREE from 'three';
+
+    const container = document.getElementById('three-container');
+    if (container) {
+      const w = container.clientWidth || 520;
+      const h = container.clientHeight || 520;
+
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      camera.position.set(0, 0, 5);
+      camera.lookAt(0, 0, 0);
+
+      const renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+      });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setClearColor(0x000000, 0);
+      container.appendChild(renderer.domElement);
+
+      // Main shape — icosahedron
+      const geo = new THREE.IcosahedronGeometry(1.5, 1);
+
+      // Solid inner mesh
+      const matSolid = new THREE.MeshPhysicalMaterial({
+        color: 0x10b981,
+        metalness: 0.1,
+        roughness: 0.6,
+        transparent: true,
+        opacity: 0.12,
+        wireframe: false,
+        clearcoat: 0.3,
+      });
+      const mesh = new THREE.Mesh(geo, matSolid);
+      scene.add(mesh);
+
+      // Wireframe outer
+      const matWire = new THREE.MeshPhysicalMaterial({
+        color: 0x10b981,
+        metalness: 0.6,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.35,
+        wireframe: true,
+        emissive: 0x10b981,
+        emissiveIntensity: 0.08,
+      });
+      const wire = new THREE.Mesh(geo.clone(), matWire);
+      scene.add(wire);
+
+      // Floating particles
+      const particleCount = 60;
+      const positions = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount * 3; i++) {
+        positions[i] = (Math.random() - 0.5) * 8;
+      }
+      const particleGeo = new THREE.BufferGeometry();
+      particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const particleMat = new THREE.PointsMaterial({
+        color: 0x10b981,
+        size: 0.025,
+        transparent: true,
+        opacity: 0.5,
+        blending: THREE.AdditiveBlending,
+      });
+      const particles = new THREE.Points(particleGeo, particleMat);
+      scene.add(particles);
+
+      // Subtle rotation
+      let rot = 0;
+      function animate() {
+        requestAnimationFrame(animate);
+        rot += 0.003;
+        mesh.rotation.x = rot * 0.6;
+        mesh.rotation.y = rot;
+        wire.rotation.x = rot * 0.6 + 0.2;
+        wire.rotation.y = rot + 0.5;
+        particles.rotation.x = rot * 0.1;
+        particles.rotation.y = rot * 0.15;
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      // Resize
+      const resizeObserver = new ResizeObserver(() => {
+        const cw = container.clientWidth || 520;
+        const ch = container.clientHeight || 520;
+        camera.aspect = cw / ch;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cw, ch);
+      });
+      resizeObserver.observe(container);
+    }
+
+    // Mobile nav toggle
     function toggleNav() {
       const nav = document.getElementById('mainNav');
       const btn = document.querySelector('.mobile-toggle');
